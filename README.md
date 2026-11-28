@@ -16,7 +16,9 @@
 │   └── vite.config.ts        dev server 配置（open: false）
 ├── backend/                  FastAPI（Python） 后端
 │   ├── app/routers/resource.py  通用查询/导出/登记/动作接口
+│   ├── app/routers/sediment_sections.py  岩芯分层样品专用接口
 │   ├── app/services/<key>.py    每个模块独立领域逻辑
+│   ├── app/services/sediment_section.py 岩芯分段登记/入库/移交/溯源规则
 │   ├── app/services/base.py     共享服务骨架
 │   └── app/store.py          内存数据仓库与示例数据
 ├── .gitignore
@@ -68,6 +70,38 @@ npm run dev
 | 数据传输 | `data_transfer` | 传输记录 | 数据内容、数据量、传输方式 |
 | 航迹记录 | `track_record` | 航迹点 | 记录时间、经纬度、航速 |
 | 成果汇编 | `results_compile` | 汇编报告 | 航次编号、成果类别、主要发现 |
+
+## 岩芯分层样品（沉积物分段）
+
+沉积物岩芯分割后，除整支岩芯的保存备注外，还需要一份可独立入库、独立移交的
+分层样品列表。`sediment_section` 领域服务围绕「对指定岩芯批量登记实际分出的各段」
+提供独立表 `sediment_section` 与 `/api/sediment-sections/*` 接口（前端入口：
+沉积物采样页「岩芯分层登记」按钮，或导航「岩芯分层登记」）。
+
+领域规则：
+
+- 同站位多支岩芯各自保有母样身份，所有分段按 `岩芯ID` 强校验，A 芯的分段不会挂进 B 芯。
+- 分层样品可单段执行 `执行入库 → 移交样品 → 签收取样`；已移交/已签收段仍保留
+  母样岩芯、母样编号、采样站位与原深度区间等溯源信息。
+- 有效分段按半开区间 `[起始, 结束)` 两两不重叠，且不得超出岩芯长度；长度 12 的
+  母样不能登记两个都含 5 至 7 的子样。
+- 移交中/已签收段标签与切点冻结，签收时按段编号与原深度确定领取物；未移交段可
+  更正标签、调整切点，标签与切点变更全程留痕。
+- 重送同一份分层列表按内容幂等，只生效一次，不重置既有状态；单段动作按段幂等。
+- 已交接与剩余库存区间加总不得超过原始岩芯长度，`/inventory` 接口实时给出校验结果。
+
+主要接口：
+
+| 方法 | 路径 | 说明 |
+| --- | --- | --- |
+| POST | `/api/sediment-sections/cores/{core_id}/sections` | 批量登记分层（重送幂等） |
+| GET | `/api/sediment-sections/cores/{core_id}/sections` | 该岩芯全部分层（含已签收） |
+| GET | `/api/sediment-sections/cores/{core_id}/available-intervals` | 可登记空白区间与可调整段 |
+| GET | `/api/sediment-sections/cores/{core_id}/inventory` | 已交接/剩余库存与加总校验 |
+| GET | `/api/sediment-sections/sections/{section_id}` | 单段溯源与标签/切点历史 |
+| POST | `/api/sediment-sections/sections/{section_id}/actions` | 单段入库/移交/签收 |
+| POST | `/api/sediment-sections/sections/{section_id}/relabel` | 未移交段标签更正 |
+| POST | `/api/sediment-sections/sections/{section_id}/interval` | 未移交段切点调整 |
 
 ## 约定
 

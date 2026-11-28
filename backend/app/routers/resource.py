@@ -86,6 +86,18 @@ def module_snapshot(module: str) -> dict[str, Any]:
         cross["sediment_registry"] = sedi_registry
         station_rows = store.rows("station_deploy")
         cross["total_stations"] = len(station_rows)
+        # 分层样品（岩芯分段）统计：独立入库、移交的分段数与各状态分布
+        section_rows = store.rows("sediment_section")
+        cross["section_total"] = len(section_rows)
+        cross["section_checked_in"] = sum(
+            1 for r in section_rows if r.get("状态") == "已入库"
+        )
+        cross["section_in_handover"] = sum(
+            1 for r in section_rows if r.get("状态") in ("移交中", "已签收")
+        )
+        cross["section_signed"] = sum(
+            1 for r in section_rows if r.get("状态") == "已签收"
+        )
     elif module == "sample_registry":
         from_sampling = sum(1 for r in store.rows("sample_registry") if r.get("synced_from") == "sampling_record")
         from_bio = sum(1 for r in store.rows("sample_registry") if r.get("synced_from") == "bio_trawl")
